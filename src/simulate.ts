@@ -3,7 +3,6 @@ import { OPPORTUNITIES } from "./config/opportunities.js";
 import type { FeeModel, Opportunity } from "./config/types.js";
 
 const BPS_DENOM = 10_000n;
-const E18 = 10n ** 18n;
 const E6 = 10n ** 6n;
 
 const DEFAULT_NOTIONAL_USDC_E6 = 1_000_000n * E6;
@@ -48,7 +47,7 @@ const simulateOpportunity = (
 
   const netProfitUSDCe6 = afterSellFeeUSDCe6 - repayUSDCe6 - fees.gasCostUSDCe6;
 
-  return {
+  const baseResult = {
     id: opportunity.id,
     route: `${opportunity.baseToken}/${opportunity.quoteToken}: buy ${opportunity.buyDex}(${opportunity.buyChain}) -> sell ${opportunity.sellDex}(${opportunity.sellChain})`,
     flashChain: opportunity.flashLoanChain,
@@ -56,8 +55,16 @@ const simulateOpportunity = (
     flashFeeUSDCe6,
     gasUSDCe6: fees.gasCostUSDCe6,
     netProfitUSDCe6,
-    profitable: !crossChain && netProfitUSDCe6 > 0n,
-    note: crossChain ? "Cross-chain leg detected; atomic flash-loan execution is not possible without bridging risk." : undefined
+    profitable: !crossChain && netProfitUSDCe6 > 0n
+  };
+
+  if (!crossChain) {
+    return baseResult;
+  }
+
+  return {
+    ...baseResult,
+    note: "Cross-chain leg detected; atomic flash-loan execution is not possible without bridging risk."
   };
 };
 

@@ -3,9 +3,9 @@ import type { Opportunity } from "./types.js";
 const E18 = 10n ** 18n;
 
 const toE18 = (value: string): bigint => {
-  const [wholeRaw, fracRaw = ""] = value.split(".");
-  const whole = BigInt(wholeRaw);
-  const frac = BigInt((fracRaw + "0".repeat(18)).slice(0, 18));
+  const [wholePart = "0", fracPart = ""] = value.split(".", 2);
+  const whole = BigInt(wholePart);
+  const frac = BigInt((fracPart + "0".repeat(18)).slice(0, 18));
   return whole * E18 + frac;
 };
 
