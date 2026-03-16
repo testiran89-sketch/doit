@@ -26,6 +26,13 @@ npm run simulate
 ## Simulation Model
 
 در `src/simulate.ts` سود نهایی با integer math محاسبه می‌شود:
+
+قرارداد قیمت در simulation:
+- `buyPrice` و `sellPrice` به صورت **USDC per 1 Quote Token** مدل می‌شوند.
+- بنابراین:
+  - buy leg: `quoteOut = usdcIn / buyPrice`
+  - sell leg: `usdcOut = quoteIn * sellPrice`
+
 - flash loan fee
 - buy/sell DEX fee
 - slippage هر leg

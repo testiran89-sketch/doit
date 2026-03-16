@@ -3,6 +3,7 @@ import { OPPORTUNITIES } from "./config/opportunities.js";
 import type { FeeModel, Opportunity } from "./config/types.js";
 
 const BPS_DENOM = 10_000n;
+const E18 = 10n ** 18n;
 const E6 = 10n ** 6n;
 
 const DEFAULT_NOTIONAL_USDC_E6 = 1_000_000n * E6;
@@ -36,10 +37,13 @@ const simulateOpportunity = (
 ): SimulationResult => {
   const crossChain = opportunity.buyChain !== opportunity.sellChain;
 
-  const quoteBoughtE18 = (borrowedUSDCe6 * opportunity.buyPriceE18) / E6;
+  // Price convention: buyPrice/sellPrice are USDC per 1 quote token.
+  // Buy leg: USDC -> Quote, so received quote = USDC / buyPrice.
+  const quoteBoughtE18 = (borrowedUSDCe6 * E18) / opportunity.buyPriceE18;
   const afterBuyFeeQuoteE18 = applyBps(quoteBoughtE18, fees.buySwapFeeBps + fees.slippageBpsEachLeg);
 
-  const usdcReturnedE6 = (afterBuyFeeQuoteE18 * E6) / opportunity.sellPriceE18;
+  // Sell leg: Quote -> USDC, so received USDC = Quote * sellPrice.
+  const usdcReturnedE6 = (afterBuyFeeQuoteE18 * opportunity.sellPriceE18) / E18;
   const afterSellFeeUSDCe6 = applyBps(usdcReturnedE6, fees.sellSwapFeeBps + fees.slippageBpsEachLeg);
 
   const flashFeeUSDCe6 = (borrowedUSDCe6 * fees.flashLoanBps) / BPS_DENOM;
