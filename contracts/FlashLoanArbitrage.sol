@@ -7,6 +7,44 @@ interface IERC20 {
     function approve(address spender, uint256 amount) external returns (bool);
 }
 
+library SafeERC20Lite {
+    error SafeTransferFailed();
+    error SafeApproveFailed();
+
+    function safeTransfer(IERC20 token, address to, uint256 amount) internal {
+        (bool success, bytes memory returnData) = address(token).call(
+            abi.encodeWithSelector(IERC20.transfer.selector, to, amount)
+        );
+        if (!success || (returnData.length != 0 && !abi.decode(returnData, (bool)))) {
+            revert SafeTransferFailed();
+        }
+    }
+
+    function forceApprove(IERC20 token, address spender, uint256 amount) internal {
+        (bool success, bytes memory returnData) = address(token).call(
+            abi.encodeWithSelector(IERC20.approve.selector, spender, amount)
+        );
+        bool approved = success && (returnData.length == 0 || abi.decode(returnData, (bool)));
+        if (approved) {
+            return;
+        }
+
+        (success, returnData) = address(token).call(abi.encodeWithSelector(IERC20.approve.selector, spender, 0));
+        approved = success && (returnData.length == 0 || abi.decode(returnData, (bool)));
+        if (!approved) {
+            revert SafeApproveFailed();
+        }
+
+        (success, returnData) = address(token).call(
+            abi.encodeWithSelector(IERC20.approve.selector, spender, amount)
+        );
+        approved = success && (returnData.length == 0 || abi.decode(returnData, (bool)));
+        if (!approved) {
+            revert SafeApproveFailed();
+        }
+    }
+}
+
 interface IAavePool {
     function flashLoanSimple(
         address receiverAddress,
@@ -32,6 +70,8 @@ interface IRouterV2 {
 }
 
 contract FlashLoanArbitrage {
+    using SafeERC20Lite for IERC20;
+
     enum FlashProvider {
         AAVE,
         BALANCER
@@ -131,7 +171,7 @@ contract FlashLoanArbitrage {
         IERC20 base = IERC20(ctx.opportunity.baseToken);
         IERC20 quote = IERC20(ctx.opportunity.quoteToken);
 
-        base.approve(ctx.opportunity.buyRouter, amount);
+        base.forceApprove(ctx.opportunity.buyRouter, amount);
         address[] memory buyPath = new address[](2);
         buyPath[0] = ctx.opportunity.baseToken;
         buyPath[1] = ctx.opportunity.quoteToken;
@@ -144,7 +184,7 @@ contract FlashLoanArbitrage {
         );
 
         uint256 quoteBalance = quote.balanceOf(address(this));
-        quote.approve(ctx.opportunity.sellRouter, quoteBalance);
+        quote.forceApprove(ctx.opportunity.sellRouter, quoteBalance);
 
         address[] memory sellPath = new address[](2);
         sellPath[0] = ctx.opportunity.quoteToken;
@@ -162,7 +202,7 @@ contract FlashLoanArbitrage {
         if (baseBalance <= repayment) revert UnprofitableArbitrage();
 
         uint256 profit = baseBalance - repayment;
-        base.approve(repaymentSpender, repayment);
-        base.transfer(owner, profit);
+        base.forceApprove(repaymentSpender, repayment);
+        base.safeTransfer(owner, profit);
     }
 }
